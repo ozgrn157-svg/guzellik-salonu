@@ -501,6 +501,8 @@ addEventListener('scroll',onScroll,{passive:true});onScroll();
 /* ---------- kaydırdıkça oynayan videolar ---------- */
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+// Telefonlarda kare kare video sürmek yavaş; orada video sadece görünürken normal oynar.
+const SIMPLE=IOS||matchMedia('(pointer: coarse)').matches||matchMedia('(max-width: 860px)').matches;
 const S=[...document.querySelectorAll('[data-scrub]')].map(sec=>({sec,v:sec.querySelector('video'),ov:Math.max(0,-parseFloat(getComputedStyle(sec).marginBottom)||0)}));
 let lastVH=0;
 function frame(){
@@ -517,14 +519,16 @@ function frame(){
     if(e!==s.e){s.e=e;st.setProperty('--e',e);}
     if(s.art===undefined)s.art=!!s.sec.querySelector('.art');
     if(s.art)st.setProperty('--p',p.toFixed(2));
-    if(IOS&&!s.unlocked){s.unlocked=1;const pr=v.play();if(pr&&pr.then)pr.then(()=>{v.pause();}).catch(()=>{});}
-    if(v.readyState<2||!isFinite(v.duration))continue;
-    const goal=p*(v.duration-0.08);
-    if(IOS){
-      if(!v.paused)v.pause();
-      if(!v.seeking&&Math.abs(goal-v.currentTime)>0.08)v.currentTime=goal;
+    if(SIMPLE){
+      if(!v.loop)v.loop=true;
+      if(!v.playsInline)v.playsInline=true;
+      const visible=r.top<vh*.92&&r.bottom>vh*.08;
+      if(visible){ if(v.paused){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});} }
+      else if(!v.paused)v.pause();
       continue;
     }
+    if(v.readyState<2||!isFinite(v.duration))continue;
+    const goal=p*(v.duration-0.08);
     const d=goal-v.currentTime;
     if(d>0.05){
       const rate=clamp(d*4,0.6,12);
