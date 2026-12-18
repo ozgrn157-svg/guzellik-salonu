@@ -424,6 +424,9 @@ footer b{font-family:var(--serif);font-size:1.3rem;letter-spacing:.03em;text-tra
 
 <script>
 /* ---------- medya yükleyici: uzantıyı ve yazım farklarını kendisi dener ---------- */
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+// Telefonlarda hafif (640px, sık anahtar kareli) video kopyaları kullanılır: kaydırma akıcı olur.
+const MOBILE=IOS||matchMedia('(pointer: coarse)').matches||matchMedia('(max-width: 860px)').matches;
 const VIDEO_EXT=['mp4','webm','mov','m4v'];
 const IMG_EXT=['jpg','jpeg','png','webp','avif'];
 const fold=s=>s.replace(/ğ/g,'g').replace(/Ğ/g,'G').replace(/ü/g,'u').replace(/Ü/g,'U').replace(/ş/g,'s').replace(/Ş/g,'S').replace(/ı/g,'i').replace(/İ/g,'I').replace(/ö/g,'o').replace(/Ö/g,'O').replace(/ç/g,'c').replace(/Ç/g,'C');
@@ -443,7 +446,8 @@ document.querySelectorAll('[data-media]').forEach(el=>{
   const isVideo=el.dataset.type==='video';
   const exts=isVideo?VIDEO_EXT:IMG_EXT;
   const cands=[];
-  nameVariants(el.dataset.media).forEach(n=>exts.forEach(x=>cands.push(encodeURIComponent(n)+'.'+x)));
+  const pre=(MOBILE&&isVideo)?'mobil/':'';
+  nameVariants(el.dataset.media).forEach(n=>exts.forEach(x=>cands.push(pre+encodeURIComponent(n)+'.'+x)));
   let i=0;
   const next=()=>{
     if(i>=cands.length){fail(el);return;}
@@ -500,9 +504,6 @@ addEventListener('scroll',onScroll,{passive:true});onScroll();
 
 /* ---------- kaydırdıkça oynayan videolar ---------- */
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
-const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-// Telefonlarda kare kare video sürmek yavaş; orada video sadece görünürken normal oynar.
-const SIMPLE=IOS||matchMedia('(pointer: coarse)').matches||matchMedia('(max-width: 860px)').matches;
 const S=[...document.querySelectorAll('[data-scrub]')].map(sec=>({sec,v:sec.querySelector('video'),ov:Math.max(0,-parseFloat(getComputedStyle(sec).marginBottom)||0)}));
 let lastVH=0;
 function frame(){
@@ -512,6 +513,7 @@ function frame(){
     const r=s.sec.getBoundingClientRect();
     const v=s.v;
     const ov=s.ov;
+    if(!v)continue;
     if(r.bottom<-ov-vh||r.top>vh+ov){ if(!v.paused)v.pause(); continue; }
     const p=clamp(-r.top/(Math.max(1,r.height-vh-ov)*.88),0,1);
     const st=s.sec.style;
@@ -519,16 +521,22 @@ function frame(){
     if(e!==s.e){s.e=e;st.setProperty('--e',e);}
     if(s.art===undefined)s.art=!!s.sec.querySelector('.art');
     if(s.art)st.setProperty('--p',p.toFixed(2));
-    if(SIMPLE){
-      if(!v.loop)v.loop=true;
-      if(!v.playsInline)v.playsInline=true;
-      const visible=r.top<vh*.92&&r.bottom>vh*.08;
-      if(visible){ if(v.paused){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});} }
-      else if(!v.paused)v.pause();
-      continue;
-    }
     if(v.readyState<2||!isFinite(v.duration))continue;
     const goal=p*(v.duration-0.08);
+    if(MOBILE){
+      // Telefon: tek seferde bir arama; hafif video ve sık anahtar kare sayesinde akıcı.
+      if(s.unlocked!==2){
+        if(s.unlocked===undefined){
+          s.unlocked=1;v.muted=true;const pr=v.play();
+          const done=()=>{if(!v.paused)v.pause();s.unlocked=2;};
+          if(pr&&pr.then)pr.then(done).catch(()=>{s.unlocked=2;});else done();
+        }
+        continue;
+      }
+      if(!v.paused)v.pause();
+      if(!v.seeking&&Math.abs(goal-v.currentTime)>0.05)v.currentTime=goal;
+      continue;
+    }
     const d=goal-v.currentTime;
     if(d>0.05){
       const rate=clamp(d*4,0.6,12);
