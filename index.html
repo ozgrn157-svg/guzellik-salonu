@@ -446,7 +446,7 @@ document.querySelectorAll('[data-media]').forEach(el=>{
   const isVideo=el.dataset.type==='video';
   const exts=isVideo?VIDEO_EXT:IMG_EXT;
   const cands=[];
-  const pre=(MOBILE&&isVideo)?'mobil/':'';
+  const pre=(MOBILE&&isVideo&&el.closest('[data-scrub]'))?'mobil/':'';
   nameVariants(el.dataset.media).forEach(n=>exts.forEach(x=>cands.push(pre+encodeURIComponent(n)+'.'+x)));
   let i=0;
   const next=()=>{
